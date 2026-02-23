@@ -1,0 +1,84 @@
+data:
+  path: "data/es"
+  cache_path: "data/cache"
+
+trading:
+  # Globex daily session: 6 PM ET to 4 PM ET next day
+  # 4:00 PM - 6:00 PM ET is maintenance window (no trading)
+  session_open_hour: 18       # 6 PM ET
+  session_close_hour: 16      # 4 PM ET
+  last_entry_hour: 15         # No new entries after 3 PM ET
+  last_entry_minute: 45       # No new entries after 3:45 PM ET
+  force_close_hour: 15        # Force close positions
+  force_close_minute: 55      # at 3:55 PM ET
+
+labeling:
+  max_hold_bars: 120          # Max 2 hours per trade
+  # Initial SL/TP ATR multipliers — optimized per Optuna later
+  sl_atr_mult: 1.5
+  tp_atr_mult: 3.0
+  atr_period: 14
+  min_atr: 0.5                # Skip bars where market is dead (ATR < 0.5 pts)
+
+features:
+  ema_periods: [5, 10, 20, 50, 100, 200]
+  rsi_periods: [7, 14, 21]
+  atr_periods: [7, 14, 21]
+  bb_period: 20
+  bb_std: 2.0
+  stoch_period: 14
+  stoch_smooth: 3
+  macd_fast: 12
+  macd_slow: 26
+  macd_signal: 9
+  cci_period: 20
+  williams_period: 14
+  volume_ma_period: 20
+  lookback_returns: [1, 3, 5, 10, 20, 60]
+
+model:
+  n_jobs: 28                  # Leave 2 cores free for OS
+  tree_method: "hist"         # Best for CPU (no CUDA)
+  direction:
+    n_estimators: 1500
+    max_depth: 6
+    learning_rate: 0.02
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_weight: 10
+    gamma: 0.1
+    reg_alpha: 0.1
+    reg_lambda: 1.0
+    early_stopping_rounds: 50
+  regressor:                  # Shared config for TP and SL regressors
+    n_estimators: 800
+    max_depth: 5
+    learning_rate: 0.03
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_weight: 5
+    early_stopping_rounds: 30
+
+optimization:
+  n_trials: 150
+  timeout: 7200               # 2 hour budget
+  # Optuna param search bounds
+  sl_atr_mult_range: [0.5, 4.0]
+  tp_atr_mult_range: [1.0, 8.0]
+  confidence_threshold_range: [0.35, 0.75]
+  flat_undersample_ratio_range: [1, 8]
+
+training:
+  # Chronological split — no data leakage
+  train_end: "2023-06-30"
+  val_start: "2022-01-01"    # Val overlaps end of train for stability
+  val_end: "2023-06-30"
+  test_start: "2023-07-01"
+  test_end: "2025-09-30"
+  # Downsample majority flat class during training
+  flat_undersample_ratio: 4   # Keep 4 flat bars per 1 signal bar
+
+output:
+  model_dir: "models"
+  results_dir: "results"
+  log_level: "INFO"
